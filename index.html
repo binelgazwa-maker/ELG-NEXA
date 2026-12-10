@@ -1291,4 +1291,225 @@
 
 
 
-        <!-- SWITCH BETWEEN L
+        <!-- SWITCH BETWEEN LOGIN AND REGISTRATION -->
+
+        <div class="auth-under-row">
+
+
+          <button
+            id="forgotPasswordButton"
+            class="text-button hidden"
+            type="button"
+          >
+
+            Forgot password?
+
+          </button>
+
+
+          <span id="modeSwitchText">
+            Already have an account?
+          </span>
+
+
+          <button
+            id="modeSwitchButton"
+            class="text-button"
+            type="button"
+          >
+
+            Sign in
+
+          </button>
+
+
+        </div>
+
+
+      </section>
+
+
+
+      <!-- PHONE AUTHENTICATION -->
+
+      <section
+        id="phoneAuthPane"
+        class="hidden"
+      >
+
+
+        <p class="phone-help">
+
+          Enter your phone number in international
+          format, including your country code.
+
+          Example: +2348012345678.
+
+        </p>
+
+
+
+        <label
+          class="auth-field"
+          for="phoneInput"
+        >
+
+          Phone number
+
+
+          <input
+            id="phoneInput"
+            name="phone"
+            type="tel"
+            autocomplete="tel"
+            inputmode="tel"
+            placeholder="+2348012345678"
+          >
+
+        </label>
+
+
+
+        <!-- FIREBASE RECAPTCHA -->
+
+        <div
+          id="recaptcha-container"
+          class="recaptcha-slot"
+        ></div>
+
+
+
+        <!-- SEND SMS -->
+
+        <button
+          id="sendPhoneCodeButton"
+          class="button button-primary auth-submit"
+          type="button"
+        >
+
+          Send verification code
+
+        </button>
+
+
+
+        <!-- OTP VERIFICATION -->
+
+        <div
+          id="otpGroup"
+          class="hidden"
+        >
+
+
+          <label
+            class="auth-field"
+            for="otpInput"
+          >
+
+            Verification code
+
+
+            <input
+              id="otpInput"
+              name="otp"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              maxlength="6"
+              placeholder="Enter 6-digit code"
+            >
+
+          </label>
+
+
+
+          <button
+            id="verifyPhoneCodeButton"
+            class="button button-primary auth-submit"
+            type="button"
+          >
+
+            Verify and continue
+
+          </button>
+
+
+        </div>
+
+
+      </section>
+
+
+
+      <!-- AUTHENTICATION DIVIDER -->
+
+      <div class="auth-divider">
+        <span>OR</span>
+      </div>
+
+
+
+      <!-- GOOGLE SIGN-IN -->
+
+      <button
+        id="googleSignInButton"
+        class="button button-google"
+        type="button"
+      >
+
+        <span
+          class="google-g"
+          aria-hidden="true"
+        >
+
+          G
+
+        </span>
+
+
+        Continue with Google
+
+      </button>
+
+
+
+      <!-- ERROR MESSAGE -->
+
+      <p
+        id="authError"
+        class="auth-error"
+        role="alert"
+        aria-live="polite"
+      ></p>
+
+
+
+      <!-- SECURITY NOTICE -->
+
+      <p class="auth-footnote">
+
+        Protect your password and never share
+        a verification code with anyone.
+
+      </p>
+
+
+    </section>
+
+  </div>
+
+
+
+  <!-- TOAST NOTIFICATIONS -->
+
+  <div
+    id="toast"
+    class="toast"
+    role="status"
+    aria-live="polite"
+  ></div>
+
+
+</body>
+
+</html>
