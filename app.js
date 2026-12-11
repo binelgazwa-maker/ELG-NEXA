@@ -1,72 +1,44 @@
 'use strict';
 
-/*
- * ELG-NEXA V1.6
- * Complete Firebase Authentication and Application Interface
- *
- * Features:
- * 1. Create Account
- * 2. Sign In
- * 3. Email and password authentication
- * 4. Google authentication
- * 5. Phone number authentication
- * 6. SMS verification
- * 7. Password reset
- * 8. Email verification
- * 9. Firestore user profiles
- * 10. Persistent login sessions
- * 11. Sign out
- * 12. Social navigation
- * 13. Preview feed interactions
- */
+/* ELG-NEXA V2.0 — Premium Mobile App + Firebase Authentication */
 
 (() => {
-  'use strict';
-
   const $ = (id) => document.getElementById(id);
-  const $$ = (selector) => Array.from(
-    document.querySelectorAll(selector)
-  );
-
-  // --------------------------------------------------
-  // APPLICATION ELEMENTS
-  // --------------------------------------------------
+  const $$ = (selector) => Array.from(document.querySelectorAll(selector));
 
   const welcomeView = $('welcomeView');
   const appView = $('appView');
   const authDialog = $('authDialog');
   const authError = $('authError');
-
-  const emailAuthPane = $('emailAuthPane');
-  const phoneAuthPane = $('phoneAuthPane');
-
-  const emailTabButton = $('emailTabButton');
-  const phoneTabButton = $('phoneTabButton');
-
+  const emailPane = $('emailAuthPane');
+  const phonePane = $('phoneAuthPane');
+  const emailTab = $('emailTabButton');
+  const phoneTab = $('phoneTabButton');
   const toast = $('toast');
 
-  // --------------------------------------------------
-  // APPLICATION STATE
-  // --------------------------------------------------
-
-  let toastTimer = null;
   let authMode = 'signup';
-
   let firebase = null;
   let firebaseReady = false;
-  let firebaseLoadError = null;
-
   let recaptchaVerifier = null;
   let phoneConfirmation = null;
-
-  let authObserverStarted = false;
+  let toastTimer = null;
 
   const profileTasks = new Map();
-  const profileNameHints = new Map();
+  const signupNames = new Map();
 
-  // --------------------------------------------------
+  const firebaseConfig = {
+    apiKey: 'AIzaSyANkwWgjZIQaxXkqpsBbcAIBi4yf0PdK8',
+    authDomain: 'elg-nexa.firebaseapp.com',
+    projectId: 'elg-nexa',
+    storageBucket: 'elg-nexa.firebasestorage.app',
+    messagingSenderId: '467095787502',
+    appId: '1:467095787502:web:b9e13159c1c3a328e620ff',
+    measurementId: 'G-LLRBZD8Z9L'
+  };
+
+  // =========================================
   // NOTIFICATIONS
-  // --------------------------------------------------
+  // =========================================
 
   function showToast(message) {
     if (!toast) return;
@@ -74,14 +46,14 @@
     toast.textContent = message;
     toast.classList.add('show');
 
-    window.clearTimeout(toastTimer);
+    clearTimeout(toastTimer);
 
-    toastTimer = window.setTimeout(() => {
+    toastTimer = setTimeout(() => {
       toast.classList.remove('show');
-    }, 3500);
+    }, 3200);
   }
 
-  function setAuthError(message = '') {
+  function setError(message = '') {
     if (authError) {
       authError.textContent = message;
     }
@@ -93,89 +65,182 @@
     button.disabled = Boolean(busy);
     button.textContent = busy ? busyText : normalText;
 
-    button.setAttribute(
-      'aria-busy',
-      busy ? 'true' : 'false'
-    );
+    button.setAttribute('aria-busy', String(Boolean(busy)));
   }
 
-  function scrollToTop() {
+  // =========================================
+  // SCREEN MANAGEMENT
+  // =========================================
+
+  function showApp() {
+    welcomeView?.classList.add('hidden');
+    appView?.classList.remove('hidden');
+
     window.scrollTo({
       top: 0,
       behavior: 'instant'
     });
   }
 
-  function showAppShell() {
-    welcomeView?.classList.add('hidden');
-    appView?.classList.remove('hidden');
-
-    scrollToTop();
-  }
-
-  function showWelcomeScreen() {
+  function showWelcome() {
     appView?.classList.add('hidden');
     welcomeView?.classList.remove('hidden');
 
-    scrollToTop();
+    window.scrollTo({
+      top: 0,
+      behavior: 'instant'
+    });
   }
 
-  function requireFirebase() {
-    if (firebaseReady && firebase) {
-      return true;
+  function showUser(user) {
+    showApp();
+
+    const label =
+      user.displayName ||
+      user.email ||
+      user.phoneNumber ||
+      'NEXA Member';
+
+    const initial = (label.trim()[0] || 'N').toUpperCase();
+
+    if ($('userAvatar')) {
+      $('userAvatar').textContent = initial;
     }
 
-    setAuthError(
-      'Account services are still connecting. Check your internet connection and refresh the page.'
-    );
+    if ($('composerAvatar')) {
+      $('composerAvatar').textContent = initial;
+    }
 
-    return false;
+    if ($('accountStatus')) {
+      $('accountStatus').innerHTML =
+        '<i class="online-dot"></i> YOUR NEXA SPACE';
+    }
+
+    if ($('accountModeBadge')) {
+      $('accountModeBadge').textContent = 'ACCOUNT ACTIVE';
+    }
+
+    $('signOutButton')?.classList.remove('hidden');
+
+    if ($('feedNotice')) {
+      $('feedNotice').innerHTML =
+        '<span class="notice-star">✦</span>' +
+        '<p><strong>Welcome to ELG-NEXA.</strong> ' +
+        'Your account is connected. Explore the community preview below.</p>';
+    }
   }
 
-  // --------------------------------------------------
-  // WELCOME GATE
-  // --------------------------------------------------
+  // =========================================
+  // AUTHENTICATION WINDOW
+  // =========================================
 
-  function openAuthDialog(mode = 'signup') {
+  function updateAuthMode() {
+    const creating = authMode === 'signup';
 
-    authMode = mode === 'signin'
-      ? 'signin'
-      : 'signup';
-
-    setAuthError('');
-
-    if (!authDialog) {
-      showToast(
-        'The account panel is missing from index.html.'
-      );
-
-      return;
+    if ($('authDialogTitle')) {
+      $('authDialogTitle').textContent =
+        creating ? 'Join your NEXA space' : 'Welcome back';
     }
 
-    authDialog.classList.remove('hidden');
+    $('displayNameField')?.classList.toggle('hidden', !creating);
+    $('confirmPasswordField')?.classList.toggle('hidden', !creating);
+    $('forgotPasswordButton')?.classList.toggle('hidden', creating);
+
+    if ($('emailSubmitButton')) {
+      $('emailSubmitButton').textContent =
+        creating ? 'Create account' : 'Sign in';
+    }
+
+    if ($('modeSwitchText')) {
+      $('modeSwitchText').textContent =
+        creating
+          ? 'Already have an account?'
+          : 'New to ELG-NEXA?';
+    }
+
+    if ($('modeSwitchButton')) {
+      $('modeSwitchButton').textContent =
+        creating ? 'Sign in' : 'Create account';
+    }
+
+    if ($('passwordInput')) {
+      $('passwordInput').autocomplete =
+        creating ? 'new-password' : 'current-password';
+    }
+  }
+
+  function setEmailMode() {
+    emailPane?.classList.remove('hidden');
+    phonePane?.classList.add('hidden');
+
+    emailTab?.classList.add('active');
+    phoneTab?.classList.remove('active');
+
+    emailTab?.setAttribute('aria-selected', 'true');
+    phoneTab?.setAttribute('aria-selected', 'false');
+
+    updateAuthMode();
+    setError('');
+  }
+
+  function setPhoneMode() {
+    emailPane?.classList.add('hidden');
+    phonePane?.classList.remove('hidden');
+
+    emailTab?.classList.remove('active');
+    phoneTab?.classList.add('active');
+
+    emailTab?.setAttribute('aria-selected', 'false');
+    phoneTab?.setAttribute('aria-selected', 'true');
+
+    if ($('authDialogTitle')) {
+      $('authDialogTitle').textContent = 'Continue with phone';
+    }
+
+    setError('');
+  }
+
+  function openAuth(mode) {
+    authMode = mode === 'signin' ? 'signin' : 'signup';
+
+    setError('');
+
+    authDialog?.classList.remove('hidden');
 
     setEmailMode();
 
-    updateEmailModeUI();
-
-    window.setTimeout(() => {
+    setTimeout(() => {
       $('emailInput')?.focus();
     }, 50);
 
-    if (firebaseLoadError) {
-      setAuthError(
-        'Firebase could not connect. Check your connection and reload the page.'
-      );
+    if (!firebaseReady) {
+      setError('Connecting to secure account services…');
     }
   }
 
-  function closeAuthDialog() {
+  function clearRecaptcha() {
+    if (recaptchaVerifier) {
+      try {
+        recaptchaVerifier.clear();
+      } catch (error) {
+        console.warn('reCAPTCHA cleanup:', error);
+      }
 
+      recaptchaVerifier = null;
+    }
+
+    const box = $('recaptcha-container');
+
+    if (box) {
+      box.innerHTML = '';
+    }
+  }
+
+  function closeAuth() {
     authDialog?.classList.add('hidden');
 
-    setAuthError('');
-
-    clearPhoneVerifier();
+    setError('');
+    clearRecaptcha();
 
     phoneConfirmation = null;
 
@@ -186,152 +251,12 @@
     }
   }
 
-  // --------------------------------------------------
-  // EMAIL AUTHENTICATION INTERFACE
-  // --------------------------------------------------
-
-  function updateEmailModeUI() {
-
-    const isSignup = authMode === 'signup';
-
-    if ($('authDialogTitle')) {
-      $('authDialogTitle').textContent =
-        isSignup
-          ? 'Join your NEXA space'
-          : 'Welcome back';
-    }
-
-    $('displayNameField')?.classList.toggle(
-      'hidden',
-      !isSignup
-    );
-
-    $('confirmPasswordField')?.classList.toggle(
-      'hidden',
-      !isSignup
-    );
-
-    $('forgotPasswordButton')?.classList.toggle(
-      'hidden',
-      isSignup
-    );
-
-    if ($('emailSubmitButton')) {
-      $('emailSubmitButton').textContent =
-        isSignup
-          ? 'Create account'
-          : 'Sign in';
-    }
-
-    if ($('modeSwitchText')) {
-      $('modeSwitchText').textContent =
-        isSignup
-          ? 'Already have an account?'
-          : 'New to ELG-NEXA?';
-    }
-
-    if ($('modeSwitchButton')) {
-      $('modeSwitchButton').textContent =
-        isSignup
-          ? 'Sign in'
-          : 'Create account';
-    }
-
-    if ($('passwordInput')) {
-      $('passwordInput').autocomplete =
-        isSignup
-          ? 'new-password'
-          : 'current-password';
-    }
-  }
-
-  function setEmailMode() {
-
-    emailAuthPane?.classList.remove('hidden');
-    phoneAuthPane?.classList.add('hidden');
-
-    emailTabButton?.classList.add('active');
-    phoneTabButton?.classList.remove('active');
-
-    emailTabButton?.setAttribute(
-      'aria-selected',
-      'true'
-    );
-
-    phoneTabButton?.setAttribute(
-      'aria-selected',
-      'false'
-    );
-
-    updateEmailModeUI();
-
-    setAuthError('');
-  }
-
-  function setPhoneMode() {
-
-    emailAuthPane?.classList.add('hidden');
-    phoneAuthPane?.classList.remove('hidden');
-
-    emailTabButton?.classList.remove('active');
-    phoneTabButton?.classList.add('active');
-
-    emailTabButton?.setAttribute(
-      'aria-selected',
-      'false'
-    );
-
-    phoneTabButton?.setAttribute(
-      'aria-selected',
-      'true'
-    );
-
-    if ($('authDialogTitle')) {
-      $('authDialogTitle').textContent =
-        'Continue with phone';
-    }
-
-    setAuthError('');
-  }
-
-  // --------------------------------------------------
-  // PHONE RECAPTCHA
-  // --------------------------------------------------
-
-  function clearPhoneVerifier() {
-
-    if (recaptchaVerifier) {
-
-      try {
-        recaptchaVerifier.clear();
-
-      } catch (error) {
-        console.warn(
-          'Could not clear reCAPTCHA:',
-          error
-        );
-      }
-
-      recaptchaVerifier = null;
-    }
-
-    const container = $('recaptcha-container');
-
-    if (container) {
-      container.innerHTML = '';
-    }
-  }
-
-  // --------------------------------------------------
+  // =========================================
   // FIREBASE ERROR MESSAGES
-  // --------------------------------------------------
+  // =========================================
 
-  function friendlyAuthError(error) {
-
-    const code = error?.code || '';
-
+  function authErrorText(error) {
     const messages = {
-
       'auth/email-already-in-use':
         'That email already has an account. Please sign in.',
 
@@ -339,7 +264,7 @@
         'Enter a valid email address.',
 
       'auth/weak-password':
-        'Choose a stronger password with at least 8 characters.',
+        'Use a password with at least 8 characters.',
 
       'auth/user-not-found':
         'No account was found with those details.',
@@ -360,7 +285,7 @@
         'Your browser blocked the Google sign-in window.',
 
       'auth/unauthorized-domain':
-        'Add this website domain to Firebase Authentication authorized domains.',
+        'Add this website domain in Firebase Authentication settings.',
 
       'auth/operation-not-allowed':
         'This sign-in method is not enabled in Firebase.',
@@ -368,84 +293,62 @@
       'auth/invalid-phone-number':
         'Enter a valid international phone number, e.g. +2348012345678.',
 
-      'auth/missing-phone-number':
-        'Enter your phone number first.',
-
       'auth/invalid-verification-code':
         'The verification code is incorrect.',
 
       'auth/code-expired':
-        'The verification code has expired. Request a new one.',
+        'The verification code expired. Request another code.',
 
       'auth/captcha-check-failed':
-        'The security check failed. Complete it again.',
+        'The security check failed. Please try again.',
 
       'auth/quota-exceeded':
         'The SMS limit has been reached. Try again later.',
 
       'auth/network-request-failed':
-        'Network error. Check your internet connection.',
-
-      'auth/operation-not-supported-in-this-environment':
-        'This sign-in method is not supported in this browser.'
-
+        'Network error. Check your internet connection.'
     };
 
-    return messages[code] ||
-      'We could not complete that request. Please try again.';
+    return (
+      messages[error?.code] ||
+      error?.message ||
+      'We could not complete that request. Please try again.'
+    );
   }
 
-  // --------------------------------------------------
-  // FIRESTORE USER PROFILES
-  // --------------------------------------------------
+  // =========================================
+  // USER PROFILE CREATION
+  // =========================================
 
-  async function ensureUserProfile(
-    user,
-    preferredName = ''
-  ) {
-
-    if (
-      !firebaseReady ||
-      !firebase ||
-      !user?.uid
-    ) {
-      return null;
-    }
+  async function ensureProfile(user, preferredName = '') {
+    if (!firebase || !user?.uid) return null;
 
     if (profileTasks.has(user.uid)) {
       return profileTasks.get(user.uid);
     }
 
     const task = (async () => {
+      const ref = firebase.doc(firebase.db, 'users', user.uid);
 
-      const profileRef = firebase.doc(
-        firebase.db,
-        'users',
-        user.uid
-      );
+      const existing = await firebase.getDoc(ref);
 
-      const currentProfile =
-        await firebase.getDoc(profileRef);
-
-      if (currentProfile.exists()) {
-        return currentProfile.data();
+      if (existing.exists()) {
+        return existing.data();
       }
 
-      const hintedName = user.email
-        ? profileNameHints.get(
-            user.email.toLowerCase()
-          ) || ''
+      const remembered = user.email
+        ? signupNames.get(user.email.toLowerCase()) || ''
         : '';
 
       const displayName = (
         preferredName ||
         user.displayName ||
-        hintedName ||
+        remembered ||
         user.email?.split('@')[0] ||
         'NEXA Member'
       ).trim().slice(0, 40);
 
-      const usernameBase = displayName
+      const base = displayName
         .toLowerCase()
         .normalize('NFKD')
         .replace(/[\u0300-\u036f]/g, '')
@@ -453,364 +356,188 @@
         .replace(/^-+|-+$/g, '')
         .slice(0, 20) || 'member';
 
-      // Matches the initial Firestore security rules.
       const profile = {
-
         displayName,
-
-        username:
-          `${usernameBase}-${user.uid.slice(0, 6).toLowerCase()}`,
-
+        username: base + '-' + user.uid.slice(0, 6).toLowerCase(),
         bio: '',
-
         photoURL: user.photoURL || '',
-
         createdAt: firebase.serverTimestamp()
-
       };
 
-      await firebase.setDoc(
-        profileRef,
-        profile
-      );
+      await firebase.setDoc(ref, profile);
 
       return profile;
-
     })();
 
     profileTasks.set(user.uid, task);
 
     try {
       return await task;
-
     } finally {
       profileTasks.delete(user.uid);
     }
   }
 
-  async function tryCreateProfile(
-    user,
-    preferredName = ''
-  ) {
-
-    try {
-
-      await ensureUserProfile(
-        user,
-        preferredName
-      );
-
-      return true;
-
-    } catch (error) {
-
-      console.error(
-        'ELG-NEXA profile creation failed:',
-        error
-      );
-
-      showToast(
-        'Your account is signed in, but the profile could not be saved. Please check your Firestore rules.'
-      );
-
-      return false;
-    }
-  }
-
-  // --------------------------------------------------
-  // SIGNED-IN APPLICATION SCREEN
-  // --------------------------------------------------
-
-  function showAuthenticatedApp(user) {
-
-    showAppShell();
-
-    const label =
-      user?.displayName ||
-      user?.email ||
-      user?.phoneNumber ||
-      'NEXA Member';
-
-    if ($('userAvatar')) {
-      $('userAvatar').textContent =
-        (label.trim()[0] || 'N').toUpperCase();
-    }
-
-    if ($('accountStatus')) {
-      $('accountStatus').innerHTML =
-        '<span class="status-dot"></span> SIGNED IN';
-    }
-
-    if ($('accountModeBadge')) {
-      $('accountModeBadge').textContent =
-        'ACCOUNT CONNECTED';
-    }
-
-    $('signOutButton')?.classList.remove('hidden');
-
-    if ($('feedNotice')) {
-      $('feedNotice').innerHTML =
-        '<span>✦</span><p><b>Welcome to ELG-NEXA.</b> Your account is connected. This feed still contains sample content; live posting and messaging are future features.</p>';
-    }
-  }
-
-  // --------------------------------------------------
-  // EMAIL REGISTRATION AND SIGN IN
-  // --------------------------------------------------
+  // =========================================
+  // EMAIL REGISTRATION AND LOGIN
+  // =========================================
 
   async function handleEmailAuth(event) {
-
     event.preventDefault();
 
-    setAuthError('');
+    setError('');
 
-    if (!requireFirebase()) return;
+    if (!firebaseReady) {
+      return setError(
+        'Account services are still connecting. Refresh and try again.'
+      );
+    }
 
-    const email =
-      $('emailInput')?.value.trim() || '';
+    const email = $('emailInput')?.value.trim() || '';
+    const password = $('passwordInput')?.value || '';
+    const displayName = $('displayNameInput')?.value.trim() || '';
+    const confirmPassword = $('confirmPasswordInput')?.value || '';
 
-    const password =
-      $('passwordInput')?.value || '';
-
-    const displayName =
-      $('displayNameInput')?.value.trim() || '';
-
-    const confirmPassword =
-      $('confirmPasswordInput')?.value || '';
-
-    const submitButton =
-      $('emailSubmitButton');
+    const button = $('emailSubmitButton');
 
     const normalLabel =
-      authMode === 'signup'
-        ? 'Create account'
-        : 'Sign in';
+      authMode === 'signup' ? 'Create account' : 'Sign in';
 
-    if (
-      !email ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
-      setAuthError('Enter a valid email address.');
-      return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setError('Enter a valid email address.');
     }
 
     if (!password) {
-      setAuthError('Enter your password.');
-      return;
+      return setError('Enter your password.');
     }
 
-    // Registration validation.
     if (authMode === 'signup') {
-
-      if (displayName.length < 2) {
-        setAuthError(
-          'Enter a display name with at least 2 characters.'
+      if (displayName.length < 2 || displayName.length > 40) {
+        return setError(
+          'Your display name must be 2–40 characters.'
         );
-        return;
-      }
-
-      if (displayName.length > 40) {
-        setAuthError(
-          'Your display name must be 40 characters or fewer.'
-        );
-        return;
       }
 
       if (password.length < 8) {
-        setAuthError(
-          'Your password must contain at least 8 characters.'
+        return setError(
+          'Use a password with at least 8 characters.'
         );
-        return;
       }
 
       if (password !== confirmPassword) {
-        setAuthError(
-          'The passwords do not match.'
-        );
-        return;
+        return setError('The passwords do not match.');
       }
 
-      profileNameHints.set(
-        email.toLowerCase(),
-        displayName
-      );
+      signupNames.set(email.toLowerCase(), displayName);
     }
 
-    setBusy(
-      submitButton,
-      true,
-      'Please wait…',
-      normalLabel
-    );
+    setBusy(button, true, 'Please wait…', normalLabel);
 
     try {
-
-      let credential;
+      let result;
 
       if (authMode === 'signup') {
-
-        credential =
-          await firebase.createUserWithEmailAndPassword(
-            firebase.auth,
-            email,
-            password
-          );
-
-        // Update Firebase account display name.
-        try {
-
-          await firebase.updateProfile(
-            credential.user,
-            { displayName }
-          );
-
-        } catch (profileError) {
-
-          console.warn(
-            'Could not update Firebase display name:',
-            profileError
-          );
-        }
-
-        // Create Firestore profile.
-        await tryCreateProfile(
-          credential.user,
-          displayName
+        result = await firebase.createUserWithEmailAndPassword(
+          firebase.auth,
+          email,
+          password
         );
 
-        // Send email verification.
         try {
+          await firebase.updateProfile(result.user, {
+            displayName
+          });
+        } catch (error) {
+          console.warn('Auth display name update:', error);
+        }
 
-          await firebase.sendEmailVerification(
-            credential.user
-          );
+        await ensureProfile(result.user, displayName);
+
+        try {
+          await firebase.sendEmailVerification(result.user);
 
           showToast(
             'Account created. Check your email for verification.'
           );
-
-        } catch (verificationError) {
-
-          console.warn(
-            'Email verification could not be sent:',
-            verificationError
-          );
+        } catch (error) {
+          console.warn('Verification email could not be sent:', error);
 
           showToast(
             'Account created. Email verification can be requested later.'
           );
         }
-
       } else {
-
-        credential =
-          await firebase.signInWithEmailAndPassword(
-            firebase.auth,
-            email,
-            password
-          );
-
-        await tryCreateProfile(
-          credential.user
+        result = await firebase.signInWithEmailAndPassword(
+          firebase.auth,
+          email,
+          password
         );
 
-        showToast(
-          'Welcome back to ELG-NEXA!'
-        );
+        await ensureProfile(result.user);
+
+        showToast('Welcome back to ELG-NEXA!');
       }
 
-      closeAuthDialog();
-
-      showAuthenticatedApp(
-        credential.user
-      );
+      closeAuth();
+      showUser(result.user);
 
     } catch (error) {
+      console.error('Email authentication:', error);
 
-      console.error(
-        'Email authentication failed:',
-        error
-      );
-
-      setAuthError(
-        friendlyAuthError(error)
-      );
+      setError(authErrorText(error));
 
     } finally {
+      setBusy(button, false, 'Please wait…', normalLabel);
 
-      setBusy(
-        submitButton,
-        false,
-        'Please wait…',
-        normalLabel
-      );
-
-      if (authMode === 'signup') {
-        profileNameHints.delete(
-          email.toLowerCase()
-        );
-      }
+      signupNames.delete(email.toLowerCase());
     }
   }
 
-  // --------------------------------------------------
+  // =========================================
   // GOOGLE SIGN-IN
-  // --------------------------------------------------
+  // =========================================
 
   async function handleGoogleSignIn() {
+    setError('');
 
-    setAuthError('');
+    if (!firebaseReady) {
+      return setError(
+        'Account services are still connecting. Refresh and try again.'
+      );
+    }
 
-    if (!requireFirebase()) return;
-
-    const button =
-      $('googleSignInButton');
+    const button = $('googleSignInButton');
 
     setBusy(
       button,
       true,
       'Connecting…',
-      'Continue with Google'
+      'G Continue with Google'
     );
 
     try {
-
-      const result =
-        await firebase.signInWithPopup(
-          firebase.auth,
-          firebase.googleProvider
-        );
-
-      await tryCreateProfile(
-        result.user
+      const result = await firebase.signInWithPopup(
+        firebase.auth,
+        firebase.googleProvider
       );
 
-      closeAuthDialog();
+      await ensureProfile(result.user);
 
-      showAuthenticatedApp(
-        result.user
-      );
+      closeAuth();
+      showUser(result.user);
 
-      showToast(
-        'Google account connected successfully.'
-      );
+      showToast('Google account connected successfully.');
 
     } catch (error) {
+      console.error('Google sign-in:', error);
 
-      console.error(
-        'Google sign-in failed:',
-        error
-      );
-
-      const shouldRedirect = [
-        'auth/popup-blocked',
-        'auth/operation-not-supported-in-this-environment'
-      ].includes(error?.code);
-
-      if (shouldRedirect) {
-
+      if (
+        [
+          'auth/popup-blocked',
+          'auth/operation-not-supported-in-this-environment'
+        ].includes(error?.code)
+      ) {
         try {
-
           await firebase.signInWithRedirect(
             firebase.auth,
             firebase.googleProvider
@@ -819,61 +546,46 @@
           return;
 
         } catch (redirectError) {
-
-          console.error(
-            'Google redirect sign-in failed:',
-            redirectError
-          );
-
-          setAuthError(
-            friendlyAuthError(redirectError)
-          );
+          setError(authErrorText(redirectError));
         }
-
       } else {
-
-        setAuthError(
-          friendlyAuthError(error)
-        );
+        setError(authErrorText(error));
       }
 
     } finally {
-
       setBusy(
         button,
         false,
         'Connecting…',
-        'Continue with Google'
+        'G Continue with Google'
       );
     }
   }
 
-  // --------------------------------------------------
+  // =========================================
   // PHONE NUMBER AUTHENTICATION
-  // --------------------------------------------------
+  // =========================================
 
-  async function handleSendPhoneCode() {
+  async function sendPhoneCode() {
+    setError('');
 
-    setAuthError('');
-
-    if (!requireFirebase()) return;
-
-    const phone =
-      ($('phoneInput')?.value || '')
-        .trim()
-        .replace(/[\s()-]/g, '');
-
-    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-
-      setAuthError(
-        'Enter your phone number in international format, e.g. +2348012345678.'
+    if (!firebaseReady) {
+      return setError(
+        'Account services are still connecting. Refresh and try again.'
       );
-
-      return;
     }
 
-    const button =
-      $('sendPhoneCodeButton');
+    const phone = ($('phoneInput')?.value || '')
+      .trim()
+      .replace(/[\s()-]/g, '');
+
+    if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+      return setError(
+        'Enter your number in international format, e.g. +2348012345678.'
+      );
+    }
+
+    const button = $('sendPhoneCodeButton');
 
     setBusy(
       button,
@@ -883,58 +595,46 @@
     );
 
     try {
+      clearRecaptcha();
 
-      clearPhoneVerifier();
+      recaptchaVerifier = new firebase.RecaptchaVerifier(
+        firebase.auth,
+        'recaptcha-container',
+        {
+          size: 'normal',
 
-      recaptchaVerifier =
-        new firebase.RecaptchaVerifier(
-          firebase.auth,
-          'recaptcha-container',
-          {
-            size: 'normal',
-
-            'expired-callback': () => {
-              setAuthError(
-                'The security check expired. Complete it again.'
-              );
-            }
+          'expired-callback': () => {
+            setError(
+              'The security check expired. Complete it again.'
+            );
           }
-        );
+        }
+      );
 
       await recaptchaVerifier.render();
 
-      phoneConfirmation =
-        await firebase.signInWithPhoneNumber(
-          firebase.auth,
-          phone,
-          recaptchaVerifier
-        );
+      phoneConfirmation = await firebase.signInWithPhoneNumber(
+        firebase.auth,
+        phone,
+        recaptchaVerifier
+      );
 
       $('otpGroup')?.classList.remove('hidden');
 
       $('otpInput')?.focus();
 
-      showToast(
-        'Verification code sent by SMS.'
-      );
+      showToast('Verification code sent by SMS.');
 
     } catch (error) {
+      console.error('Phone auth:', error);
 
-      console.error(
-        'Phone sign-in request failed:',
-        error
-      );
+      setError(authErrorText(error));
 
-      setAuthError(
-        friendlyAuthError(error)
-      );
-
-      clearPhoneVerifier();
+      clearRecaptcha();
 
       phoneConfirmation = null;
 
     } finally {
-
       setBusy(
         button,
         false,
@@ -944,35 +644,20 @@
     }
   }
 
-  // --------------------------------------------------
-  // VERIFY PHONE NUMBER
-  // --------------------------------------------------
-
-  async function handleVerifyPhoneCode() {
-
-    setAuthError('');
-
-    if (!requireFirebase()) return;
-
-    const code =
-      $('otpInput')?.value.trim() || '';
+  async function verifyPhoneCode() {
+    setError('');
 
     if (!phoneConfirmation) {
-      setAuthError(
-        'Request a verification code first.'
-      );
-      return;
+      return setError('Request a verification code first.');
     }
+
+    const code = $('otpInput')?.value.trim() || '';
 
     if (!/^\d{6}$/.test(code)) {
-      setAuthError(
-        'Enter the 6-digit verification code.'
-      );
-      return;
+      return setError('Enter the 6-digit verification code.');
     }
 
-    const button =
-      $('verifyPhoneCodeButton');
+    const button = $('verifyPhoneCodeButton');
 
     setBusy(
       button,
@@ -982,37 +667,21 @@
     );
 
     try {
+      const result = await phoneConfirmation.confirm(code);
 
-      const credential =
-        await phoneConfirmation.confirm(code);
+      await ensureProfile(result.user);
 
-      await tryCreateProfile(
-        credential.user
-      );
+      closeAuth();
+      showUser(result.user);
 
-      closeAuthDialog();
-
-      showAuthenticatedApp(
-        credential.user
-      );
-
-      showToast(
-        'Your phone number has been verified.'
-      );
+      showToast('Your phone number has been verified.');
 
     } catch (error) {
+      console.error('Phone code verification:', error);
 
-      console.error(
-        'Phone verification failed:',
-        error
-      );
-
-      setAuthError(
-        friendlyAuthError(error)
-      );
+      setError(authErrorText(error));
 
     } finally {
-
       setBusy(
         button,
         false,
@@ -1022,93 +691,68 @@
     }
   }
 
-  // --------------------------------------------------
+  // =========================================
   // PASSWORD RESET
-  // --------------------------------------------------
+  // =========================================
 
-  async function handlePasswordReset() {
+  async function resetPassword() {
+    setError('');
 
-    setAuthError('');
-
-    if (!requireFirebase()) return;
-
-    const email =
-      $('emailInput')?.value.trim() || '';
-
-    if (
-      !email ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-    ) {
-
-      setAuthError(
-        'Enter your email address first.'
+    if (!firebaseReady) {
+      return setError(
+        'Account services are still connecting.'
       );
-
-      return;
     }
 
-    const button =
-      $('forgotPasswordButton');
+    const email = $('emailInput')?.value.trim() || '';
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return setError(
+        'Enter your email address first.'
+      );
+    }
+
+    const button = $('forgotPasswordButton');
 
     if (button) {
       button.disabled = true;
     }
 
     try {
-
       await firebase.sendPasswordResetEmail(
         firebase.auth,
         email
       );
 
       showToast(
-        'If an account exists for that email, password reset instructions have been sent.'
+        'If an account exists for that email, reset instructions have been sent.'
       );
 
     } catch (error) {
-
-      console.error(
-        'Password reset failed:',
-        error
-      );
-
-      setAuthError(
-        friendlyAuthError(error)
-      );
+      setError(authErrorText(error));
 
     } finally {
-
       if (button) {
         button.disabled = false;
       }
     }
   }
 
-  // --------------------------------------------------
-  // SOCIAL NAVIGATION
-  // --------------------------------------------------
+  // =========================================
+  // APP NAVIGATION
+  // =========================================
 
   function bindNavigation() {
-
     const descriptions = {
-
       Home: 'For you',
-
-      Discover: 'Discover ideas and people',
-
-      Communities: 'Communities to explore',
-
-      Creators: 'Creative voices',
-
-      Business: 'Business connections'
-
+      Discover: 'Find people and ideas',
+      Communities: 'Your communities',
+      Profile: 'Your profile'
     };
 
-    $$('.nav-item[data-section]').forEach((button) => {
-
+    $$('.nav-button[data-section]').forEach((button) => {
       button.addEventListener('click', () => {
-
-        $$('.nav-item[data-section]').forEach((item) => {
+        $$('.nav-button[data-section]').forEach((item) => {
           item.classList.remove('active');
         });
 
@@ -1125,25 +769,29 @@
             descriptions[section] || section;
         }
 
-        showToast(
-          `${section} selected. More features are coming soon.`
-        );
+        if (section === 'Profile') {
+          showToast(
+            'Your full profile page is the next development milestone.'
+          );
+        } else if (section !== 'Home') {
+          showToast(
+            section + ' is being prepared for ELG-NEXA.'
+          );
+        }
       });
     });
   }
 
-  // --------------------------------------------------
-  // FEED PREVIEW INTERACTIONS
-  // --------------------------------------------------
+  // =========================================
+  // SOCIAL INTERFACE PREVIEW ACTIONS
+  // =========================================
 
-  function bindPreviewInteractions() {
+  function bindPreviewActions() {
 
+    // Like buttons
     $$('.like-button').forEach((button) => {
-
       button.addEventListener('click', () => {
-
-        const liked =
-          button.classList.toggle('liked');
+        const liked = button.classList.toggle('liked');
 
         button.innerHTML = liked
           ? '♥ <span>Liked</span>'
@@ -1151,248 +799,206 @@
 
         showToast(
           liked
-            ? 'Added to your preview likes.'
-            : 'Like removed from preview.'
+            ? 'Like added to this preview.'
+            : 'Like removed from this preview.'
         );
       });
     });
 
+    // Comments, shares and post menus
     $$('.comment-button, .share-button, .more-button')
       .forEach((button) => {
-
         button.addEventListener('click', () => {
-
           showToast(
-            'This action is a preview. Live interactions are not connected yet.'
+            'This is a preview. Live interactions are coming in a later update.'
           );
         });
       });
 
-    $('composerButton')?.addEventListener(
-      'click',
-      () => {
-        showToast(
-          'Live post publishing is not connected yet.'
-        );
-      }
-    );
+    // Create buttons
+    $('composerButton')?.addEventListener('click', () => {
+      showToast(
+        'Post creation will be activated in a later update.'
+      );
+    });
 
-    $('sharePreviewButton')?.addEventListener(
-      'click',
-      () => {
-        showToast(
-          'This is sample content. Live publishing is not enabled yet.'
-        );
-      }
-    );
-  }
+    $('createPostButton')?.addEventListener('click', () => {
+      showToast(
+        'Post creation will be activated in a later update.'
+      );
+    });
 
-  // --------------------------------------------------
-  // BUTTON EVENT LISTENERS
-  // --------------------------------------------------
+    $('bottomCreateButton')?.addEventListener('click', () => {
+      showToast(
+        'Post creation will be activated in a later update.'
+      );
+    });
 
-  function bindUiEvents() {
+    // Stories
+    $('createStoryButton')?.addEventListener('click', () => {
+      showToast(
+        'Stories are part of a future ELG-NEXA update.'
+      );
+    });
 
-    // Create Account and Sign In welcome buttons.
-    $$('[data-auth]').forEach((button) => {
-
+    $$('[data-story]').forEach((button) => {
       button.addEventListener('click', () => {
-
-        openAuthDialog(
-          button.dataset.auth
+        showToast(
+          button.dataset.story + ' story preview is coming soon.'
         );
-
       });
     });
 
-    // Close authentication panel.
-    $('authCloseButton')?.addEventListener(
-      'click',
-      closeAuthDialog
-    );
+    // Notifications
+    $('notificationButton')?.addEventListener('click', () => {
+      showToast(
+        'Notifications will appear here in a future update.'
+      );
+    });
 
-    authDialog?.addEventListener(
-      'click',
-      (event) => {
+    // Profile shortcut
+    $('profileHeaderButton')?.addEventListener('click', () => {
+      document
+        .querySelector('[data-section="Profile"]')
+        ?.click();
+    });
 
-        if (event.target === authDialog) {
-          closeAuthDialog();
-        }
-
+    // Search
+    $('globalSearch')?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        showToast(
+          'Search will be connected to people, posts and communities in a later update.'
+        );
       }
-    );
+    });
+  }
 
-    document.addEventListener(
-      'keydown',
-      (event) => {
+  // =========================================
+  // EVENT LISTENERS
+  // =========================================
 
-        if (
-          event.key === 'Escape' &&
-          authDialog &&
-          !authDialog.classList.contains('hidden')
-        ) {
-          closeAuthDialog();
-        }
+  function bindEvents() {
 
+    // Welcome screen authentication buttons
+    $$('[data-auth]').forEach((button) => {
+      button.addEventListener('click', () => {
+        openAuth(button.dataset.auth);
+      });
+    });
+
+    // Close authentication window
+    $('authCloseButton')?.addEventListener('click', closeAuth);
+
+    authDialog?.addEventListener('click', (event) => {
+      if (event.target === authDialog) {
+        closeAuth();
       }
-    );
+    });
 
-    // Authentication tabs.
-    emailTabButton?.addEventListener(
-      'click',
-      setEmailMode
-    );
-
-    phoneTabButton?.addEventListener(
-      'click',
-      setPhoneMode
-    );
-
-    // Switch between registration and sign-in.
-    $('modeSwitchButton')?.addEventListener(
-      'click',
-      () => {
-
-        authMode =
-          authMode === 'signup'
-            ? 'signin'
-            : 'signup';
-
-        setEmailMode();
-
+    document.addEventListener('keydown', (event) => {
+      if (
+        event.key === 'Escape' &&
+        authDialog &&
+        !authDialog.classList.contains('hidden')
+      ) {
+        closeAuth();
       }
-    );
+    });
 
-    // Email authentication.
+    // Authentication tabs
+    emailTab?.addEventListener('click', setEmailMode);
+    phoneTab?.addEventListener('click', setPhoneMode);
+
+    // Switch between registration and login
+    $('modeSwitchButton')?.addEventListener('click', () => {
+      authMode =
+        authMode === 'signup' ? 'signin' : 'signup';
+
+      setEmailMode();
+    });
+
+    // Email
     $('emailAuthForm')?.addEventListener(
       'submit',
       handleEmailAuth
     );
 
-    // Google authentication.
+    // Google
     $('googleSignInButton')?.addEventListener(
       'click',
       handleGoogleSignIn
     );
 
-    // Phone authentication.
+    // Phone
     $('sendPhoneCodeButton')?.addEventListener(
       'click',
-      handleSendPhoneCode
+      sendPhoneCode
     );
 
     $('verifyPhoneCodeButton')?.addEventListener(
       'click',
-      handleVerifyPhoneCode
+      verifyPhoneCode
     );
 
-    // Password reset.
+    // Password reset
     $('forgotPasswordButton')?.addEventListener(
       'click',
-      handlePasswordReset
+      resetPassword
     );
 
-    // Back button.
-    $('backButton')?.addEventListener(
-      'click',
-      showWelcomeScreen
-    );
-
-    // Sign out.
+    // Sign out
     $('signOutButton')?.addEventListener(
       'click',
       async () => {
-
-        if (!requireFirebase()) return;
+        if (!firebaseReady) return;
 
         try {
+          await firebase.signOut(firebase.auth);
 
-          await firebase.signOut(
-            firebase.auth
-          );
+          closeAuth();
+          showWelcome();
 
-          closeAuthDialog();
-
-          showWelcomeScreen();
-
-          showToast(
-            'You have been signed out.'
-          );
+          showToast('You have been signed out.');
 
         } catch (error) {
+          console.error('Sign out:', error);
 
-          console.error(
-            'Sign-out failed:',
-            error
-          );
-
-          showToast(
-            friendlyAuthError(error)
-          );
+          showToast(authErrorText(error));
         }
       }
     );
 
     bindNavigation();
-
-    bindPreviewInteractions();
+    bindPreviewActions();
   }
 
-  // --------------------------------------------------
-  // FIREBASE CONFIGURATION
-  // --------------------------------------------------
+  // =========================================
+  // FIREBASE INITIALIZATION
+  // =========================================
 
   async function initializeFirebase() {
-
-    const firebaseConfig = {
-
-      apiKey: 'AIzaSyANkwWgjZIQaxXkqpsBbcAIBi4yf0PdKJ8',
-
-      authDomain: 'elg-nexa.firebaseapp.com',
-
-      projectId: 'elg-nexa',
-
-      storageBucket: 'elg-nexa.firebasestorage.app',
-
-      messagingSenderId: '467095787502',
-
-      appId: '1:467095787502:web:b9e13159c1c3a328e620ff',
-
-      measurementId: 'G-LLRBZD8Z9L'
-
-    };
-
     try {
 
-      const [
-        appSdk,
-        authSdk,
-        firestoreSdk
-      ] = await Promise.all([
+      const [appSdk, authSdk, firestoreSdk] =
+        await Promise.all([
+          import(
+            'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
+          ),
 
-        import(
-          'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
-        ),
+          import(
+            'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
+          ),
 
-        import(
-          'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
-        ),
+          import(
+            'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js'
+          )
+        ]);
 
-        import(
-          'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js'
-        )
+      const app = appSdk.initializeApp(firebaseConfig);
 
-      ]);
+      const auth = authSdk.getAuth(app);
 
-      // Initialize Firebase.
-      const app =
-        appSdk.initializeApp(firebaseConfig);
-
-      const auth =
-        authSdk.getAuth(app);
-
-      const db =
-        firestoreSdk.getFirestore(app);
+      const db = firestoreSdk.getFirestore(app);
 
       const googleProvider =
         new authSdk.GoogleAuthProvider();
@@ -1403,9 +1009,7 @@
 
       auth.languageCode = 'en';
 
-      // Store Firebase functions.
       firebase = {
-
         auth,
         db,
         googleProvider,
@@ -1463,81 +1067,73 @@
 
         serverTimestamp:
           firestoreSdk.serverTimestamp
-
       };
 
-      firebaseReady = true;
-
-      // Remember the user's session.
+      // Keep users signed in on their device
       try {
-
         await firebase.setPersistence(
           auth,
           firebase.browserLocalPersistence
         );
 
-      } catch (persistenceError) {
-
+      } catch (error) {
         console.warn(
-          'Could not set browser-local persistence:',
-          persistenceError
+          'Session persistence setting:',
+          error
         );
       }
 
-      // Complete Google redirect authentication.
+      // Handle Google redirect login
       try {
-
-        const redirectResult =
+        const redirect =
           await firebase.getRedirectResult(auth);
 
-        if (redirectResult?.user) {
+        if (redirect?.user) {
+          await ensureProfile(redirect.user);
 
-          await tryCreateProfile(
-            redirectResult.user
-          );
-
-          closeAuthDialog();
-
-          showAuthenticatedApp(
-            redirectResult.user
-          );
+          closeAuth();
+          showUser(redirect.user);
         }
 
-      } catch (redirectError) {
-
+      } catch (error) {
         console.warn(
-          'Google redirect sign-in result:',
-          redirectError
+          'Google redirect result:',
+          error
         );
       }
 
-      // Restore existing logged-in sessions.
-      if (!authObserverStarted) {
+      firebaseReady = true;
 
-        authObserverStarted = true;
+      // Monitor authentication state
+      firebase.onAuthStateChanged(
+        auth,
+        async (user) => {
 
-        firebase.onAuthStateChanged(
-          auth,
-          async (user) => {
+          if (!user) return;
 
-            if (!user) return;
+          try {
+            await ensureProfile(user);
 
-            await tryCreateProfile(user);
+          } catch (error) {
+            console.error(
+              'User profile creation/read:',
+              error
+            );
 
-            showAuthenticatedApp(user);
-
+            showToast(
+              'Signed in, but profile storage needs attention. Check Firestore rules.'
+            );
           }
-        );
-      }
+
+          showUser(user);
+        }
+      );
 
       console.info(
-        'ELG-NEXA Firebase initialized successfully.'
+        'ELG-NEXA Firebase connected.'
       );
 
     } catch (error) {
-
-      firebaseLoadError = error;
-
       console.error(
         'ELG-NEXA Firebase initialization failed:',
         error
@@ -1549,14 +1145,12 @@
     }
   }
 
-  // --------------------------------------------------
+  // =========================================
   // START ELG-NEXA
-  // --------------------------------------------------
+  // =========================================
 
-  // Register interface buttons first.
-  bindUiEvents();
+  bindEvents();
 
-  // Connect Firebase after the interface is ready.
   initializeFirebase();
 
 })();
