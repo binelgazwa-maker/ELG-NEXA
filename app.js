@@ -27,7 +27,7 @@
   const signupNames = new Map();
 
   const firebaseConfig = {
-    apiKey: 'AIzaSyANkwWgjZIQaxXkqpsBbcAIBi4yf0PdK8',
+    apiKey: 'AIzaSyANkwWgjZIQaxXkqpsBbcAIBi4yf0PdKj8',
     authDomain: 'elg-nexa.firebaseapp.com',
     projectId: 'elg-nexa',
     storageBucket: 'elg-nexa.firebasestorage.app',
