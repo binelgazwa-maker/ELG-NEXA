@@ -743,414 +743,396 @@
   // =========================================
 
   function bindNavigation() {
-    const descriptions = {
-      Home: 'For you',
-      Discover: 'Find people and ideas',
-      Communities: 'Your communities',
-      Profile: 'Your profile'
-    };
 
-    $$('.nav-button[data-section]').forEach((button) => {
-      button.addEventListener('click', () => {
-        $$('.nav-button[data-section]').forEach((item) => {
-          item.classList.remove('active');
-        });
+  const feedArea = document.querySelector('.feed-area');
+  const storiesSection = document.querySelector('.stories-section');
+  const appView = document.getElementById('appView');
 
-        button.classList.add('active');
+  if (!feedArea || !appView) return;
 
-        const section = button.dataset.section;
+  let sectionView = document.getElementById('sectionView');
 
-        if ($('feedTitle')) {
-          $('feedTitle').textContent = section;
-        }
+  if (!sectionView) {
+    sectionView = document.createElement('section');
+    sectionView.id = 'sectionView';
+    sectionView.className = 'section-view hidden';
 
-        if ($('feedSubtitle')) {
-          $('feedSubtitle').textContent =
-            descriptions[section] || section;
-        }
+    const bottomNav = appView.querySelector('.bottom-nav');
 
-        if (section === 'Profile') {
-          showToast(
-            'Your full profile page is the next development milestone.'
-          );
-        } else if (section !== 'Home') {
-          showToast(
-            section + ' is being prepared for ELG-NEXA.'
-          );
-        }
-      });
+    appView.insertBefore(sectionView, bottomNav);
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[char]);
+  }
+
+  function activateButton(section) {
+    document.querySelectorAll(
+      '.nav-button[data-section]'
+    ).forEach(button => {
+      button.classList.toggle(
+        'active',
+        button.dataset.section === section
+      );
     });
   }
 
-  // =========================================
-  // SOCIAL INTERFACE PREVIEW ACTIONS
-  // =========================================
+  function showHome() {
+    sectionView.classList.add('hidden');
+    feedArea.classList.remove('hidden');
 
-  function bindPreviewActions() {
+    storiesSection?.classList.remove('hidden');
 
-    // Like buttons
-    $$('.like-button').forEach((button) => {
-      button.addEventListener('click', () => {
-        const liked = button.classList.toggle('liked');
+    activateButton('Home');
+    window.scrollTo(0, 0);
+  }
 
-        button.innerHTML = liked
-          ? '♥ <span>Liked</span>'
-          : '♡ <span>Like</span>';
+  function renderConnect() {
 
-        showToast(
-          liked
-            ? 'Like added to this preview.'
-            : 'Like removed from this preview.'
-        );
-      });
-    });
+    sectionView.innerHTML = `
+      <div class="section-heading">
+        <span class="section-kicker">BUILD YOUR NETWORK</span>
+        <h1>Discover people</h1>
+        <p>Meet interesting people and grow your connections.</p>
+      </div>
 
-    // Comments, shares and post menus
-    $$('.comment-button, .share-button, .more-button')
-      .forEach((button) => {
+      <div class="people-grid">
+
+        ${[
+          ['A', 'Amina Yusuf', 'Creative designer'],
+          ['D', 'David James', 'Technology enthusiast'],
+          ['Z', 'Zainab Musa', 'Content creator'],
+          ['K', 'Kingsley Paul', 'Business professional']
+        ].map(person => `
+          <article class="discovery-card">
+            <div class="discovery-avatar">${person[0]}</div>
+            <h3>${person[1]}</h3>
+            <p>${person[2]}</p>
+            <button class="section-action" type="button">
+              Connect
+            </button>
+          </article>
+        `).join('')}
+
+      </div>
+    `;
+
+    sectionView.querySelectorAll('.section-action')
+      .forEach(button => {
         button.addEventListener('click', () => {
-          showToast(
-            'This is a preview. Live interactions are coming in a later update.'
-          );
+          showToast('Connection requests will be enabled in a later update.');
         });
       });
-
-    // Create buttons
-    $('composerButton')?.addEventListener('click', () => {
-      showToast(
-        'Post creation will be activated in a later update.'
-      );
-    });
-
-    $('createPostButton')?.addEventListener('click', () => {
-      showToast(
-        'Post creation will be activated in a later update.'
-      );
-    });
-
-    $('bottomCreateButton')?.addEventListener('click', () => {
-      showToast(
-        'Post creation will be activated in a later update.'
-      );
-    });
-
-    // Stories
-    $('createStoryButton')?.addEventListener('click', () => {
-      showToast(
-        'Stories are part of a future ELG-NEXA update.'
-      );
-    });
-
-    $$('[data-story]').forEach((button) => {
-      button.addEventListener('click', () => {
-        showToast(
-          button.dataset.story + ' story preview is coming soon.'
-        );
-      });
-    });
-
-    // Notifications
-    $('notificationButton')?.addEventListener('click', () => {
-      showToast(
-        'Notifications will appear here in a future update.'
-      );
-    });
-
-    // Profile shortcut
-    $('profileHeaderButton')?.addEventListener('click', () => {
-      document
-        .querySelector('[data-section="Profile"]')
-        ?.click();
-    });
-
-    // Search
-    $('globalSearch')?.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        showToast(
-          'Search will be connected to people, posts and communities in a later update.'
-        );
-      }
-    });
   }
 
-  // =========================================
-  // EVENT LISTENERS
-  // =========================================
+  function renderCommunities() {
 
-  function bindEvents() {
+    sectionView.innerHTML = `
+      <div class="section-heading">
+        <span class="section-kicker">FIND YOUR PEOPLE</span>
+        <h1>Communities</h1>
+        <p>Explore groups built around your interests.</p>
+      </div>
 
-    // Welcome screen authentication buttons
-    $$('[data-auth]').forEach((button) => {
-      button.addEventListener('click', () => {
-        openAuth(button.dataset.auth);
+      <div class="community-grid">
+
+        <article class="community-card">
+          <span class="community-icon">💻</span>
+          <h3>Technology Hub</h3>
+          <p>Technology, software and innovation.</p>
+          <button class="section-action" type="button">Explore</button>
+        </article>
+
+        <article class="community-card">
+          <span class="community-icon">🎨</span>
+          <h3>Creative Minds</h3>
+          <p>Design, photography and creativity.</p>
+          <button class="section-action" type="button">Explore</button>
+        </article>
+
+        <article class="community-card">
+          <span class="community-icon">🚀</span>
+          <h3>Entrepreneurs</h3>
+          <p>Ideas, projects and business development.</p>
+          <button class="section-action" type="button">Explore</button>
+        </article>
+
+        <article class="community-card">
+          <span class="community-icon">📚</span>
+          <h3>Learning Space</h3>
+          <p>Knowledge, education and collaboration.</p>
+          <button class="section-action" type="button">Explore</button>
+        </article>
+
+      </div>
+    `;
+
+    sectionView.querySelectorAll('.section-action')
+      .forEach(button => {
+        button.addEventListener('click', () => {
+          showToast('Community membership will be activated in a later update.');
+        });
       });
-    });
-
-    // Close authentication window
-    $('authCloseButton')?.addEventListener('click', closeAuth);
-
-    authDialog?.addEventListener('click', (event) => {
-      if (event.target === authDialog) {
-        closeAuth();
-      }
-    });
-
-    document.addEventListener('keydown', (event) => {
-      if (
-        event.key === 'Escape' &&
-        authDialog &&
-        !authDialog.classList.contains('hidden')
-      ) {
-        closeAuth();
-      }
-    });
-
-    // Authentication tabs
-    emailTab?.addEventListener('click', setEmailMode);
-    phoneTab?.addEventListener('click', setPhoneMode);
-
-    // Switch between registration and login
-    $('modeSwitchButton')?.addEventListener('click', () => {
-      authMode =
-        authMode === 'signup' ? 'signin' : 'signup';
-
-      setEmailMode();
-    });
-
-    // Email
-    $('emailAuthForm')?.addEventListener(
-      'submit',
-      handleEmailAuth
-    );
-
-    // Google
-    $('googleSignInButton')?.addEventListener(
-      'click',
-      handleGoogleSignIn
-    );
-
-    // Phone
-    $('sendPhoneCodeButton')?.addEventListener(
-      'click',
-      sendPhoneCode
-    );
-
-    $('verifyPhoneCodeButton')?.addEventListener(
-      'click',
-      verifyPhoneCode
-    );
-
-    // Password reset
-    $('forgotPasswordButton')?.addEventListener(
-      'click',
-      resetPassword
-    );
-
-    // Sign out
-    $('signOutButton')?.addEventListener(
-      'click',
-      async () => {
-        if (!firebaseReady) return;
-
-        try {
-          await firebase.signOut(firebase.auth);
-
-          closeAuth();
-          showWelcome();
-
-          showToast('You have been signed out.');
-
-        } catch (error) {
-          console.error('Sign out:', error);
-
-          showToast(authErrorText(error));
-        }
-      }
-    );
-
-    bindNavigation();
-    bindPreviewActions();
   }
 
-  // =========================================
-  // FIREBASE INITIALIZATION
-  // =========================================
+  async function renderProfile() {
 
-  async function initializeFirebase() {
+    const user = firebase?.auth?.currentUser;
+
+    if (!user) {
+      sectionView.innerHTML = `
+        <div class="section-heading">
+          <h1>Your profile</h1>
+          <p>Please sign in to view your profile.</p>
+        </div>
+      `;
+      return;
+    }
+
+    sectionView.innerHTML = `
+      <div class="section-heading">
+        <span class="section-kicker">YOUR PERSONAL SPACE</span>
+        <h1>My Profile</h1>
+      </div>
+      <div class="profile-loading">Loading your profile...</div>
+    `;
+
     try {
 
-      const [appSdk, authSdk, firestoreSdk] =
-        await Promise.all([
-          import(
-            'https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'
-          ),
+      const profile = await ensureUserProfile(user);
 
-          import(
-            'https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'
-          ),
+      const name = escapeHTML(
+        profile?.displayName || user.displayName || 'NEXA Member'
+      );
 
-          import(
-            'https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js'
-          )
-        ]);
+      const username = escapeHTML(
+        profile?.username || 'member'
+      );
 
-      const app = appSdk.initializeApp(firebaseConfig);
+      const bio = escapeHTML(
+        profile?.bio || 'Welcome to my ELG-NEXA profile.'
+      );
 
-      const auth = authSdk.getAuth(app);
+      const email = escapeHTML(
+        user.email || user.phoneNumber || ''
+      );
 
-      const db = firestoreSdk.getFirestore(app);
+      const initial = escapeHTML(
+        name.charAt(0).toUpperCase()
+      );
 
-      const googleProvider =
-        new authSdk.GoogleAuthProvider();
+      sectionView.innerHTML = `
+        <div class="section-heading">
+          <span class="section-kicker">YOUR PERSONAL SPACE</span>
+          <h1>My Profile</h1>
+        </div>
 
-      googleProvider.setCustomParameters({
-        prompt: 'select_account'
-      });
+        <article class="profile-card">
 
-      auth.languageCode = 'en';
+          <div class="profile-cover"></div>
 
-      firebase = {
-        auth,
-        db,
-        googleProvider,
+          <div class="profile-information">
 
-        RecaptchaVerifier:
-          authSdk.RecaptchaVerifier,
+            <div class="profile-avatar">
+              ${initial}
+            </div>
 
-        createUserWithEmailAndPassword:
-          authSdk.createUserWithEmailAndPassword,
+            <h2>${name}</h2>
 
-        signInWithEmailAndPassword:
-          authSdk.signInWithEmailAndPassword,
+            <p class="profile-username">@${username}</p>
 
-        signInWithPopup:
-          authSdk.signInWithPopup,
+            <p class="profile-bio">${bio}</p>
 
-        signInWithRedirect:
-          authSdk.signInWithRedirect,
+            <p class="profile-email">${email}</p>
 
-        getRedirectResult:
-          authSdk.getRedirectResult,
+            <button
+              type="button"
+              class="section-action"
+              id="editProfileButton"
+            >
+              Edit Profile
+            </button>
 
-        signOut:
-          authSdk.signOut,
+          </div>
 
-        sendPasswordResetEmail:
-          authSdk.sendPasswordResetEmail,
+        </article>
 
-        sendEmailVerification:
-          authSdk.sendEmailVerification,
+        <section
+          id="profileEditor"
+          class="profile-editor hidden"
+        >
 
-        updateProfile:
-          authSdk.updateProfile,
+          <h2>Edit your profile</h2>
 
-        signInWithPhoneNumber:
-          authSdk.signInWithPhoneNumber,
+          <form id="profileEditForm">
 
-        setPersistence:
-          authSdk.setPersistence,
+            <label>
+              Display name
+              <input
+                id="editDisplayName"
+                maxlength="40"
+                value="${name}"
+                required
+              >
+            </label>
 
-        browserLocalPersistence:
-          authSdk.browserLocalPersistence,
+            <label>
+              Username
+              <input
+                id="editUsername"
+                maxlength="20"
+                value="${username}"
+                required
+              >
+            </label>
 
-        onAuthStateChanged:
-          authSdk.onAuthStateChanged,
+            <label>
+              Biography
+              <textarea
+                id="editBio"
+                maxlength="160"
+                rows="4"
+              >${bio}</textarea>
+            </label>
 
-        doc:
-          firestoreSdk.doc,
+            <button
+              class="section-action"
+              type="submit"
+            >
+              Save Changes
+            </button>
 
-        getDoc:
-          firestoreSdk.getDoc,
+          </form>
 
-        setDoc:
-          firestoreSdk.setDoc,
+        </section>
+      `;
 
-        serverTimestamp:
-          firestoreSdk.serverTimestamp
-      };
+      document.getElementById('editProfileButton')
+        ?.addEventListener('click', () => {
 
-      // Keep users signed in on their device
-      try {
-        await firebase.setPersistence(
-          auth,
-          firebase.browserLocalPersistence
-        );
+          document.getElementById('profileEditor')
+            ?.classList.toggle('hidden');
 
-      } catch (error) {
-        console.warn(
-          'Session persistence setting:',
-          error
-        );
-      }
+        });
 
-      // Handle Google redirect login
-      try {
-        const redirect =
-          await firebase.getRedirectResult(auth);
+      document.getElementById('profileEditForm')
+        ?.addEventListener('submit', async event => {
 
-        if (redirect?.user) {
-          await ensureProfile(redirect.user);
+          event.preventDefault();
 
-          closeAuth();
-          showUser(redirect.user);
-        }
+          const newName = document.getElementById(
+            'editDisplayName'
+          ).value.trim();
 
-      } catch (error) {
-        console.warn(
-          'Google redirect result:',
-          error
-        );
-      }
+          const newUsername = document.getElementById(
+            'editUsername'
+          ).value.trim().replace(/^@/, '').toLowerCase();
 
-      firebaseReady = true;
+          const newBio = document.getElementById(
+            'editBio'
+          ).value.trim();
 
-      // Monitor authentication state
-      firebase.onAuthStateChanged(
-        auth,
-        async (user) => {
-
-          if (!user) return;
-
-          try {
-            await ensureProfile(user);
-
-          } catch (error) {
-            console.error(
-              'User profile creation/read:',
-              error
-            );
-
-            showToast(
-              'Signed in, but profile storage needs attention. Check Firestore rules.'
-            );
+          if (newName.length < 2) {
+            return showToast('Display name must contain at least 2 characters.');
           }
 
-          showUser(user);
-        }
-      );
+          if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) {
+            return showToast('Username must be 3–20 characters using letters, numbers or underscores.');
+          }
 
-      console.info(
-        'ELG-NEXA Firebase connected.'
-      );
+          try {
+
+            const profileRef = firebase.doc(
+              firebase.db,
+              'users',
+              user.uid
+            );
+
+            await firebase.updateDoc(profileRef, {
+              displayName: newName,
+              username: newUsername,
+              bio: newBio
+            });
+
+            await firebase.updateProfile(user, {
+              displayName: newName
+            });
+
+            showToast('Your profile has been updated!');
+
+            await renderProfile();
+
+          } catch (error) {
+
+            console.error('Profile update error:', error);
+
+            showToast('Could not save your profile. Check your Firestore rules.');
+
+          }
+
+        });
 
     } catch (error) {
-      console.error(
-        'ELG-NEXA Firebase initialization failed:',
-        error
-      );
 
-      showToast(
-        'Account services could not connect. Check your internet connection and reload.'
-      );
+      console.error('Profile loading error:', error);
+
+      sectionView.innerHTML = `
+        <div class="section-heading">
+          <h1>My Profile</h1>
+          <p>Your profile could not be loaded. Please try again.</p>
+        </div>
+      `;
+
     }
   }
 
-  // =========================================
-  // START ELG-NEXA
-  // =========================================
+  async function showSection(section) {
 
-  bindEvents();
+    feedArea.classList.add('hidden');
+    sectionView.classList.remove('hidden');
 
-  initializeFirebase();
+    storiesSection?.classList.add('hidden');
 
-})();
+    activateButton(section);
+
+    window.scrollTo(0, 0);
+
+    if (section === 'Connect' || section === 'Discover') {
+      renderConnect();
+    }
+
+    else if (section === 'Communities') {
+      renderCommunities();
+    }
+
+    else if (section === 'Profile') {
+      await renderProfile();
+    }
+
+  }
+
+  document.querySelectorAll(
+    '.nav-button[data-section]'
+  ).forEach(button => {
+
+    button.addEventListener('click', () => {
+
+      const section = button.dataset.section;
+
+      if (section === 'Home') {
+        showHome();
+      } else {
+        showSection(section);
+      }
+
+    });
+
+  });
+
+}
